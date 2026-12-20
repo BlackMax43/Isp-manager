@@ -61,10 +61,7 @@ class _TicketsPageState extends State<TicketsPage> {
               icon: const Icon(Icons.add_comment_rounded),
               label: const Text('Report a problem', style: TextStyle(fontWeight: FontWeight.w600)),
               onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => NewTicketPage(customerId: widget.customerId!, isAdmin: false)),
-                );
+                await Navigator.push(context, pageRoute((_) => NewTicketPage(customerId: widget.customerId!, isAdmin: false)));
                 _reload();
               },
             )
@@ -153,12 +150,7 @@ class TicketTile extends StatelessWidget {
     final urgent = t['priority'] == 'high' || t['priority'] == 'urgent';
     return InkWell(
       onTap: () async {
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => TicketDetailPage(ticketId: t['id'], isAdmin: isAdmin),
-          ),
-        );
+        await Navigator.push(context, pageRoute((_) => TicketDetailPage(ticketId: t['id'], isAdmin: isAdmin)));
         onChanged();
       },
       child: Padding(

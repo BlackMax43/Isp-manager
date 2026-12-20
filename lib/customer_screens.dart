@@ -4,6 +4,7 @@ import 'admin_screens.dart' show AccountMenu, BillTile;
 import 'common.dart';
 import 'dashboard_screen.dart' show greeting;
 import 'ticket_screens.dart';
+import 'settings_screens.dart' show SettingsPage;
 
 /// Home for customers: their account, bills and support tickets.
 class CustomerHome extends StatefulWidget {
@@ -62,17 +63,18 @@ class _CustomerHomeState extends State<CustomerHome> {
             body: TicketsPage(isAdmin: false, customerId: c['id']),
           ),
         ];
-        return Scaffold(
-          body: IndexedStack(index: _tab, children: pages),
-          bottomNavigationBar: GlassNavBar(
-            selected: _tab,
-            onTap: (i) => setState(() => _tab = i),
-            items: const [
-              (Icons.home_outlined, Icons.home, 'Home'),
-              (Icons.receipt_long_outlined, Icons.receipt_long, 'Bills'),
-              (Icons.support_agent_outlined, Icons.support_agent, 'Support'),
-            ],
-          ),
+        return AppShell(
+          pages: pages,
+          selected: _tab,
+          onTap: (i) => setState(() => _tab = i),
+          roleLabel: 'Subscriber',
+          contentMaxWidth: 880,
+          onOpenSettings: () => Navigator.push(context, pageRoute((_) => const SettingsPage(isAdmin: false))),
+          items: const [
+            (Icons.home_outlined, Icons.home, 'Home'),
+            (Icons.receipt_long_outlined, Icons.receipt_long, 'Bills'),
+            (Icons.support_agent_outlined, Icons.support_agent, 'Support'),
+          ],
         );
       },
     );
@@ -112,10 +114,7 @@ class _HomeTabState extends State<_HomeTab> {
           onOpenBills: () => widget.onOpenTab(1),
           onOpenSupport: () => widget.onOpenTab(2),
           onReport: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => NewTicketPage(customerId: widget.customer['id'], isAdmin: false)),
-            );
+            await Navigator.push(context, pageRoute((_) => NewTicketPage(customerId: widget.customer['id'], isAdmin: false)));
             widget.onOpenTab(2);
           },
         ),

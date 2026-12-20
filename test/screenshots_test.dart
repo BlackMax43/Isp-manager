@@ -16,7 +16,7 @@ import 'package:isp_manager/customer_screens.dart';
 import 'package:isp_manager/dashboard_screen.dart';
 import 'package:isp_manager/settings_screens.dart';
 
-Future<void> _loadFonts() async {
+Future<void> loadFonts() async {
   Future<ByteData> asset(String p) => rootBundle.load(p);
   final poppins = FontLoader('Inter');
   for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
@@ -398,7 +398,7 @@ Widget _settings(bool admin) => Scaffold(
 );
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(loadFonts);
 
   for (final mode in [(true, false), (false, false), (true, true)]) {
     final dark = mode.$1, lite = mode.$2;

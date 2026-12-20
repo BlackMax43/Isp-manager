@@ -29,19 +29,19 @@ class _AdminHomeState extends State<AdminHome> {
       TicketsPage(key: _keys[3], isAdmin: true),
       PlansPage(key: _keys[4]),
     ];
-    return Scaffold(
-      body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: GlassNavBar(
-        selected: _tab,
-        onTap: _goTo,
-        items: const [
-          (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Home'),
-          (Icons.people_alt_outlined, Icons.people_alt_rounded, 'Customers'),
-          (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Billing'),
-          (Icons.support_agent_outlined, Icons.support_agent_rounded, 'Tickets'),
-          (Icons.speed_outlined, Icons.speed_rounded, 'Plans'),
-        ],
-      ),
+    return AppShell(
+      pages: pages,
+      selected: _tab,
+      onTap: _goTo,
+      roleLabel: 'Administrator',
+      onOpenSettings: () => Navigator.push(context, pageRoute((_) => const SettingsPage(isAdmin: true))),
+      items: const [
+        (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Home'),
+        (Icons.people_alt_outlined, Icons.people_alt_rounded, 'Customers'),
+        (Icons.receipt_long_outlined, Icons.receipt_long_rounded, 'Billing'),
+        (Icons.support_agent_outlined, Icons.support_agent_rounded, 'Tickets'),
+        (Icons.speed_outlined, Icons.speed_rounded, 'Plans'),
+      ],
     );
   }
 }
@@ -57,7 +57,7 @@ class AccountMenu extends StatelessWidget {
     final email = db.auth.currentUser?.email ?? '';
     return IconButton(
       tooltip: 'Settings',
-      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SettingsPage(isAdmin: subtitle == 'Admin'))),
+      onPressed: () => Navigator.push(context, pageRoute((_) => SettingsPage(isAdmin: subtitle == 'Admin'))),
       icon: onDark
           ? Container(
               width: 36,
@@ -117,7 +117,7 @@ class _DashboardPageState extends State<DashboardPage> {
             menu: const AccountMenu(subtitle: 'Admin', onDark: true),
             onOpenTab: widget.onOpenTab,
             onAddCustomer: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFormPage()));
+              await Navigator.push(context, pageRoute((_) => const CustomerFormPage()));
               _refresh();
             },
             onGenerateBills: () async {
@@ -126,7 +126,7 @@ class _DashboardPageState extends State<DashboardPage> {
             onNewPlan: () async {
               if (await editPlanDialog(context)) _refresh();
             },
-            onOpenReceipt: (id) => Navigator.push(context, MaterialPageRoute(builder: (_) => ReceiptPage(paymentId: id))),
+            onOpenReceipt: (id) => Navigator.push(context, pageRoute((_) => ReceiptPage(paymentId: id))),
           ),
         ),
       ),
@@ -144,6 +144,7 @@ class CustomersPage extends StatefulWidget {
 }
 
 class _CustomersPageState extends State<CustomersPage> {
+  int? _selectedId; // PC: customer shown beside the list
   final _search = TextEditingController();
   String _status = 'all';
   late Future<List<Map<String, dynamic>>> _rows = _load();
@@ -173,79 +174,106 @@ class _CustomersPageState extends State<CustomersPage> {
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text('Add customer', style: TextStyle(fontWeight: FontWeight.w600)),
         onPressed: () async {
-          await Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerFormPage()));
+          await Navigator.push(context, pageRoute((_) => const CustomerFormPage()));
           _reload();
         },
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: SearchBar(
-              controller: _search,
-              hintText: 'Name, account no., phone, address…',
-              leading: const Icon(Icons.search_rounded),
-              trailing: [
-                if (_search.text.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () {
-                      _search.clear();
-                      _reload();
-                    },
-                  ),
-              ],
-              onSubmitted: (_) => _reload(),
-              onChanged: (_) => _reload(),
-            ),
-          ),
-          FilterPills(
-            values: const ['all', 'active', 'suspended', 'disconnected'],
-            selected: _status,
-            label: titleCase,
-            onSelected: (s) {
-              _status = s;
-              _reload();
-            },
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: () async => _reload(),
-              child: Loader<List<Map<String, dynamic>>>(
-                future: _rows,
-                onRetry: _reload,
-                builder: (rows) => rows.isEmpty
+      body: LayoutBuilder(
+        builder: (context, box) {
+          final split = box.maxWidth >= 860;
+          final list = _list(split);
+          if (!split) return list;
+          return Row(
+            children: [
+              SizedBox(width: 380, child: list),
+              VerticalDivider(width: 1, color: Surfaces.border(isDark(context))),
+              Expanded(
+                child: _selectedId == null
                     ? const EmptyView(
                         Icons.person_search_rounded,
-                        'No customers found',
-                        sub: 'Try a different search, or add your first customer.',
+                        'Select a customer',
+                        sub: 'Their plan, bills and tickets will show here.',
                       )
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                        itemCount: rows.length,
-                        itemBuilder: (_, i) => FadeIn(
-                          index: i,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: CustomerCard(
-                              customer: rows[i],
-                              onTap: () async {
-                                await Navigator.push(
-                                  context,
-                                  MaterialPageRoute(builder: (_) => CustomerDetailPage(customerId: rows[i]['id'])),
-                                );
-                                _reload();
-                              },
-                            ),
+                    : CustomerDetailPage(key: ValueKey(_selectedId), customerId: _selectedId!, embedded: true, onChanged: _reload),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _list(bool split) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: SearchBar(
+            controller: _search,
+            hintText: 'Name, account no., phone, address…',
+            leading: const Icon(Icons.search_rounded),
+            trailing: [
+              if (_search.text.isNotEmpty)
+                IconButton(
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () {
+                    _search.clear();
+                    _reload();
+                  },
+                ),
+            ],
+            onSubmitted: (_) => _reload(),
+            onChanged: (_) => _reload(),
+          ),
+        ),
+        FilterPills(
+          values: const ['all', 'active', 'suspended', 'disconnected'],
+          selected: _status,
+          label: titleCase,
+          onSelected: (s) {
+            _status = s;
+            _reload();
+          },
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () async => _reload(),
+            child: Loader<List<Map<String, dynamic>>>(
+              future: _rows,
+              onRetry: _reload,
+              builder: (rows) => rows.isEmpty
+                  ? const EmptyView(
+                      Icons.person_search_rounded,
+                      'No customers found',
+                      sub: 'Try a different search, or add your first customer.',
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+                      itemCount: rows.length,
+                      itemBuilder: (_, i) => FadeIn(
+                        index: i,
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: CustomerCard(
+                            customer: rows[i],
+                            selected: split && rows[i]['id'] == _selectedId,
+                            onTap: () async {
+                              if (split) {
+                                setState(() => _selectedId = rows[i]['id'] as int);
+                                return;
+                              }
+                              await Navigator.push(context, pageRoute((_) => CustomerDetailPage(customerId: rows[i]['id'])));
+                              _reload();
+                            },
                           ),
                         ),
                       ),
-              ),
+                    ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -253,7 +281,8 @@ class _CustomersPageState extends State<CustomersPage> {
 class CustomerCard extends StatelessWidget {
   final Map<String, dynamic> customer;
   final VoidCallback onTap;
-  const CustomerCard({super.key, required this.customer, required this.onTap});
+  final bool selected;
+  const CustomerCard({super.key, required this.customer, required this.onTap, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
@@ -262,6 +291,7 @@ class CustomerCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return AppCard(
       onTap: onTap,
+      color: selected ? Brand.primary.withValues(alpha: isDark(context) ? 0.22 : 0.07) : null,
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
@@ -299,7 +329,9 @@ class CustomerCard extends StatelessWidget {
 
 class CustomerDetailPage extends StatefulWidget {
   final int customerId;
-  const CustomerDetailPage({super.key, required this.customerId});
+  final bool embedded; // shown beside the list on PC
+  final VoidCallback? onChanged;
+  const CustomerDetailPage({super.key, required this.customerId, this.embedded = false, this.onChanged});
 
   @override
   State<CustomerDetailPage> createState() => _CustomerDetailPageState();
@@ -336,14 +368,15 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
             bills: bills,
             tickets: tickets,
             onRefresh: _reload,
+            showBack: !widget.embedded,
             onEdit: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => CustomerFormPage(customer: c)));
+              await Navigator.push(context, pageRoute((_) => CustomerFormPage(customer: c)));
               _reload();
             },
             onCall: (c['phone'] ?? '').isEmpty ? null : () => _launch('tel', c['phone']),
             onText: (c['phone'] ?? '').isEmpty ? null : () => _launch('sms', c['phone']),
             onNewTicket: () async {
-              await Navigator.push(context, MaterialPageRoute(builder: (_) => NewTicketPage(customerId: c['id'], isAdmin: true)));
+              await Navigator.push(context, pageRoute((_) => NewTicketPage(customerId: c['id'], isAdmin: true)));
               _reload();
             },
           );
@@ -363,6 +396,7 @@ class CustomerDetailView extends StatelessWidget {
   final VoidCallback? onCall;
   final VoidCallback? onText;
   final VoidCallback onNewTicket;
+  final bool showBack;
   const CustomerDetailView({
     super.key,
     required this.customer,
@@ -371,6 +405,7 @@ class CustomerDetailView extends StatelessWidget {
     required this.onRefresh,
     required this.onEdit,
     required this.onNewTicket,
+    this.showBack = true,
     this.onCall,
     this.onText,
   });
@@ -429,7 +464,7 @@ class CustomerDetailView extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(4, MediaQuery.paddingOf(context).top + 4, 4, 0),
             child: Row(
               children: [
-                const BackButton(),
+                if (showBack) const BackButton() else const SizedBox(width: 12),
                 const Expanded(
                   child: Text('Customer details', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
                 ),
@@ -444,7 +479,9 @@ class CustomerDetailView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Hero(tag: 'avatar-${c['id']}', child: InitialsAvatar(c['full_name'] ?? '', size: 52)),
+                      showBack
+                          ? Hero(tag: 'avatar-${c['id']}', child: InitialsAvatar(c['full_name'] ?? '', size: 52))
+                          : InitialsAvatar(c['full_name'] ?? '', size: 52),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(
@@ -1158,7 +1195,7 @@ class BillTile extends StatelessWidget {
                       ].join(' · '),
                       style: const TextStyle(fontSize: 12),
                     ),
-                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReceiptPage(paymentId: p['id'] as int))),
+                    onTap: () => Navigator.push(context, pageRoute((_) => ReceiptPage(paymentId: p['id'] as int))),
                     trailing: isAdmin
                         ? IconButton(
                             icon: const Icon(Icons.delete_outline_rounded),
@@ -1382,21 +1419,17 @@ class _PlansPageState extends State<PlansPage> {
           onRetry: _reload,
           builder: (rows) => rows.isEmpty
               ? const EmptyView(Icons.speed_rounded, 'No plans yet', sub: 'Tap New plan to add one.')
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
+              : ResponsiveGrid(
                   itemCount: rows.length,
                   itemBuilder: (_, i) => FadeIn(
                     index: i,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 14),
-                      child: PlanCard(
-                        plan: rows[i],
-                        index: i,
-                        popular: _countOf(rows[i]) > 0 && _countOf(rows[i]) == rows.map(_countOf).reduce((a, b) => a > b ? a : b),
-                        onTap: () async {
-                          if (await editPlanDialog(context, rows[i])) _reload();
-                        },
-                      ),
+                    child: PlanCard(
+                      plan: rows[i],
+                      index: i,
+                      popular: _countOf(rows[i]) > 0 && _countOf(rows[i]) == rows.map(_countOf).reduce((a, b) => a > b ? a : b),
+                      onTap: () async {
+                        if (await editPlanDialog(context, rows[i])) _reload();
+                      },
                     ),
                   ),
                 ),

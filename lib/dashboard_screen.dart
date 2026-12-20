@@ -114,39 +114,37 @@ class DashboardView extends StatelessWidget {
     num n(String k) => num.tryParse('${s[k]}') ?? 0;
     final overdue = n('overdue_bills');
     final openTickets = n('open_tickets');
-    return ListView(
-      padding: EdgeInsets.fromLTRB(16, MediaQuery.paddingOf(context).top + 8, 16, 24),
+    final showAlerts = overdue > 0 || openTickets > 0;
+    final title = Row(
       children: [
-        // ---------- title row
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(DateFormat('EEEE, d MMMM y').format(DateTime.now()), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
-                  const SizedBox(height: 2),
-                  Text(
-                    firstName.isEmpty ? 'Overview' : '${greeting()}, $firstName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.3),
-                  ),
-                ],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(DateFormat('EEEE, d MMMM y').format(DateTime.now()), style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
+              const SizedBox(height: 2),
+              Text(
+                firstName.isEmpty ? 'Overview' : '${greeting()}, $firstName',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.3),
               ),
-            ),
-            ?menu,
-          ],
+            ],
+          ),
         ),
-        const SizedBox(height: 16),
-
-        // ---------- hero
-        FadeIn(
-          child: AppCard(
-            gradient: Brand.gradient,
-            onTap: () => onOpenTab(2),
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            child: Column(
+        ?menu,
+      ],
+    );
+    final hero = FadeIn(
+      child: AppCard(
+        gradient: Brand.gradient,
+        onTap: () => onOpenTab(2),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
@@ -184,6 +182,10 @@ class DashboardView extends StatelessWidget {
                     style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w700, letterSpacing: -0.8),
                   ),
                 ),
+              ],
+            ),
+            Column(
+              children: [
                 const SizedBox(height: 14),
                 Container(height: 1, color: Colors.white.withValues(alpha: 0.18)),
                 const SizedBox(height: 12),
@@ -196,107 +198,167 @@ class DashboardView extends StatelessWidget {
                 ),
               ],
             ),
-          ),
+          ],
         ),
-        const SizedBox(height: 12),
+      ),
+    );
+    final alerts = FadeIn(
+      index: 1,
+      child: AppCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            if (overdue > 0)
+              _AlertRow(
+                Icons.warning_amber_rounded,
+                Brand.rose,
+                '$overdue overdue ${overdue == 1 ? 'bill' : 'bills'}',
+                'Follow up to avoid losing revenue',
+                () => onOpenTab(2),
+              ),
+            if (overdue > 0 && openTickets > 0) const Divider(indent: 52),
+            if (openTickets > 0)
+              _AlertRow(
+                Icons.support_agent_rounded,
+                Brand.amber,
+                '$openTickets open support ${openTickets == 1 ? 'ticket' : 'tickets'}',
+                'Customers waiting for a response',
+                () => onOpenTab(3),
+              ),
+          ],
+        ),
+      ),
+    );
+    final kpis = FadeIn(
+      index: 2,
+      child: Row(
+        children: [
+          Expanded(
+            child: _Kpi(
+              'Active subscribers',
+              '${n('active_customers')}',
+              'of ${s['total_customers']} accounts',
+              icon: Icons.people_alt_outlined,
+              color: Brand.teal,
+              onTap: () => onOpenTab(1),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: _Kpi(
+              'Open tickets',
+              '$openTickets',
+              openTickets == 0 ? 'No pending reports' : 'Pending response',
+              icon: Icons.support_agent_outlined,
+              color: Brand.amber,
+              onTap: () => onOpenTab(3),
+            ),
+          ),
+        ],
+      ),
+    );
+    final quick = _QuickActions(
+      onAddCustomer: onAddCustomer,
+      onGenerateBills: onGenerateBills,
+      onNewPlan: onNewPlan,
+      onTickets: () => onOpenTab(3),
+    );
+    final chart = _RevenueChart(monthly: data.monthly);
+    final plans = _PlanBreakdown(counts: data.planCounts);
+    final payments = AppCard(
+      padding: EdgeInsets.zero,
+      child: data.recentPayments.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'No payments recorded yet',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: cs.outline),
+              ),
+            )
+          : Column(
+              children: [
+                for (var i = 0; i < data.recentPayments.length; i++) ...[
+                  if (i > 0) const Divider(indent: 16, endIndent: 16),
+                  _PaymentRow(p: data.recentPayments[i], onTap: () => onOpenReceipt(data.recentPayments[i]['id'] as int)),
+                ],
+              ],
+            ),
+    );
+    final paymentsHeader = SectionHeader('Recent payments', action: 'View all', onAction: () => onOpenTab(2));
+    final plansHeader = SectionHeader('Subscribers by plan', action: 'Plans', onAction: () => onOpenTab(4));
 
-        // ---------- needs attention
-        if (overdue > 0 || openTickets > 0) ...[
-          FadeIn(
-            index: 1,
-            child: AppCard(
-              padding: EdgeInsets.zero,
-              child: Column(
+    return LayoutBuilder(
+      builder: (context, box) {
+        final wide = box.maxWidth >= 860;
+        final pad = EdgeInsets.fromLTRB(wide ? 28 : 16, MediaQuery.paddingOf(context).top + (wide ? 22 : 8), wide ? 28 : 16, 24);
+        if (!wide) {
+          return ListView(
+            padding: pad,
+            children: [
+              title,
+              const SizedBox(height: 16),
+              hero,
+              const SizedBox(height: 12),
+              if (showAlerts) ...[alerts, const SizedBox(height: 12)],
+              kpis,
+              const SectionHeader('Quick actions'),
+              quick,
+              const SectionHeader('Collections'),
+              chart,
+              plansHeader,
+              plans,
+              paymentsHeader,
+              payments,
+            ],
+          );
+        }
+        // PC: two-column grid
+        return ListView(
+          padding: pad,
+          children: [
+            title,
+            const SizedBox(height: 20),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (overdue > 0)
-                    _AlertRow(
-                      Icons.warning_amber_rounded,
-                      Brand.rose,
-                      '$overdue overdue ${overdue == 1 ? 'bill' : 'bills'}',
-                      'Follow up to avoid losing revenue',
-                      () => onOpenTab(2),
+                  Expanded(flex: 3, child: hero),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        kpis,
+                        if (showAlerts) ...[const SizedBox(height: 12), alerts],
+                      ],
                     ),
-                  if (overdue > 0 && openTickets > 0) const Divider(indent: 52),
-                  if (openTickets > 0)
-                    _AlertRow(
-                      Icons.support_agent_rounded,
-                      Brand.amber,
-                      '$openTickets open support ${openTickets == 1 ? 'ticket' : 'tickets'}',
-                      'Customers waiting for a response',
-                      () => onOpenTab(3),
-                    ),
+                  ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 12),
-        ],
-
-        // ---------- key figures
-        FadeIn(
-          index: 2,
-          child: Row(
-            children: [
-              Expanded(
-                child: _Kpi(
-                  'Active subscribers',
-                  '${n('active_customers')}',
-                  'of ${s['total_customers']} accounts',
-                  icon: Icons.people_alt_outlined,
-                  color: Brand.teal,
-                  onTap: () => onOpenTab(1),
+            const SectionHeader('Quick actions'),
+            quick,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SectionHeader('Collections'), chart]),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _Kpi(
-                  'Open tickets',
-                  '$openTickets',
-                  openTickets == 0 ? 'No pending reports' : 'Pending response',
-                  icon: Icons.support_agent_outlined,
-                  color: Brand.amber,
-                  onTap: () => onOpenTab(3),
+                const SizedBox(width: 16),
+                Expanded(
+                  flex: 2,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [plansHeader, plans]),
                 ),
-              ),
-            ],
-          ),
-        ),
-
-        // ---------- quick actions
-        const SectionHeader('Quick actions'),
-        _QuickActions(onAddCustomer: onAddCustomer, onGenerateBills: onGenerateBills, onNewPlan: onNewPlan, onTickets: () => onOpenTab(3)),
-
-        // ---------- collections
-        const SectionHeader('Collections'),
-        _RevenueChart(monthly: data.monthly),
-
-        // ---------- plans
-        SectionHeader('Subscribers by plan', action: 'Plans', onAction: () => onOpenTab(4)),
-        _PlanBreakdown(counts: data.planCounts),
-
-        // ---------- payments
-        SectionHeader('Recent payments', action: 'View all', onAction: () => onOpenTab(2)),
-        AppCard(
-          padding: EdgeInsets.zero,
-          child: data.recentPayments.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text(
-                    'No payments recorded yet',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: cs.outline),
-                  ),
-                )
-              : Column(
-                  children: [
-                    for (var i = 0; i < data.recentPayments.length; i++) ...[
-                      if (i > 0) const Divider(indent: 16, endIndent: 16),
-                      _PaymentRow(p: data.recentPayments[i], onTap: () => onOpenReceipt(data.recentPayments[i]['id'] as int)),
-                    ],
-                  ],
-                ),
-        ),
-      ],
+              ],
+            ),
+            paymentsHeader,
+            payments,
+          ],
+        );
+      },
     );
   }
 }

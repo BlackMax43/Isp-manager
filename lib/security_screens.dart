@@ -264,7 +264,7 @@ class _TwoStepSetupPageState extends State<TwoStepSetupPage> {
 /// Opens setup, or offers to turn two-step off (not allowed for admins).
 Future<void> manageTwoStep(BuildContext context, {required bool isAdmin, required VoidCallback onChanged}) async {
   if (!hasTwoStep()) {
-    final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const TwoStepSetupPage()));
+    final ok = await Navigator.push<bool>(context, pageRoute((_) => const TwoStepSetupPage()));
     if (ok == true) onChanged();
     return;
   }

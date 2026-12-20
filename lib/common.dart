@@ -6,6 +6,8 @@ import 'receipt_screens.dart';
 import 'ui_kit.dart';
 
 export 'ui_kit.dart';
+export 'desktop.dart';
+import 'desktop.dart';
 
 SupabaseClient get db => Supabase.instance.client;
 
@@ -333,7 +335,7 @@ Future<bool> recordPaymentDialog(BuildContext context, Map bill) async {
         .single();
     if (context.mounted) {
       showMsg(context, 'Payment recorded');
-      await Navigator.push(context, MaterialPageRoute(builder: (_) => ReceiptPage(paymentId: saved['id'] as int)));
+      await Navigator.push(context, pageRoute((_) => ReceiptPage(paymentId: saved['id'] as int)));
     }
     return true;
   } catch (e) {

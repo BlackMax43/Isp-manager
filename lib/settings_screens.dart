@@ -7,7 +7,7 @@ import 'config.dart';
 import 'receipt_screens.dart' show BusinessSettingsPage;
 import 'security_screens.dart';
 
-const appVersion = '2.1.0';
+const appVersion = '2.2.0';
 
 /// Settings for everyone. Admins also get business, billing, users and connection settings.
 class SettingsPage extends StatefulWidget {
@@ -261,14 +261,14 @@ class SettingsView extends StatelessWidget {
                   color: Brand.primary,
                   title: 'Users & roles',
                   subtitle: 'See who signed up, make someone admin',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const UsersRolesPage())),
+                  onTap: () => Navigator.push(context, pageRoute((_) => const UsersRolesPage())),
                 ),
                 SettingsTile(
                   icon: Icons.storefront_rounded,
                   color: Brand.cyan,
                   title: 'Business details',
                   subtitle: 'Name, address and TIN on receipts',
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessSettingsPage())),
+                  onTap: () => Navigator.push(context, pageRoute((_) => const BusinessSettingsPage())),
                 ),
                 SettingsTile(
                   icon: Icons.event_repeat_rounded,
