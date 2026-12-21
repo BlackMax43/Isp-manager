@@ -16,7 +16,13 @@ class CustomerHome extends StatefulWidget {
   State<CustomerHome> createState() => _CustomerHomeState();
 }
 
-class _CustomerHomeState extends State<CustomerHome> {
+class _CustomerHomeState extends State<CustomerHome> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'customers', 'plans'};
+
+  @override
+  void onLiveChange() => _reload();
+
   int _tab = 0;
   late Future<Map<String, dynamic>?> _customer = _load();
 
@@ -94,7 +100,13 @@ class _HomeTab extends StatefulWidget {
   State<_HomeTab> createState() => _HomeTabState();
 }
 
-class _HomeTabState extends State<_HomeTab> {
+class _HomeTabState extends State<_HomeTab> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'bills', 'payments', 'announcements'};
+
+  @override
+  void onLiveChange() => setState(() => _unpaid = _load());
+
   late Future<List<Map<String, dynamic>>> _unpaid = _load();
   List<Map<String, dynamic>> _news = const [];
 
@@ -452,7 +464,13 @@ class _MyBillsTab extends StatefulWidget {
   State<_MyBillsTab> createState() => _MyBillsTabState();
 }
 
-class _MyBillsTabState extends State<_MyBillsTab> {
+class _MyBillsTabState extends State<_MyBillsTab> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'bills', 'payments', 'payment_reports'};
+
+  @override
+  void onLiveChange() => _reload();
+
   late Future<List<Map<String, dynamic>>> _rows = _load();
   List<Map<String, dynamic>> _sent = const [];
 

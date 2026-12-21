@@ -261,7 +261,13 @@ class PaymentReportsPage extends StatefulWidget {
   State<PaymentReportsPage> createState() => _PaymentReportsPageState();
 }
 
-class _PaymentReportsPageState extends State<PaymentReportsPage> {
+class _PaymentReportsPageState extends State<PaymentReportsPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'payment_reports'};
+
+  @override
+  void onLiveChange() => _reload();
+
   String _filter = 'pending';
   late Future<List<Map<String, dynamic>>> _rows = _load();
 

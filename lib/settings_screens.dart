@@ -10,7 +10,7 @@ import 'announcements.dart';
 import 'payment_reports.dart';
 import 'reports_screen.dart';
 
-const appVersion = '2.4.0';
+const appVersion = '2.5.0';
 
 /// Settings for everyone. Admins also get business, billing, users and connection settings.
 class SettingsPage extends StatefulWidget {
@@ -21,7 +21,13 @@ class SettingsPage extends StatefulWidget {
   State<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingsPageState extends State<SettingsPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'profiles'};
+
+  @override
+  void onLiveChange() => _reload();
+
   late Future<Map<String, dynamic>?> _profile = _load();
 
   Future<Map<String, dynamic>?> _load() => db.from('profiles').select().eq('id', db.auth.currentUser!.id).maybeSingle();
@@ -581,7 +587,13 @@ class UsersRolesPage extends StatefulWidget {
   State<UsersRolesPage> createState() => _UsersRolesPageState();
 }
 
-class _UsersRolesPageState extends State<UsersRolesPage> {
+class _UsersRolesPageState extends State<UsersRolesPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'profiles', 'customers'};
+
+  @override
+  void onLiveChange() => _reload();
+
   final _search = TextEditingController();
   String _filter = 'all';
   late Future<List<dynamic>> _data = _load();

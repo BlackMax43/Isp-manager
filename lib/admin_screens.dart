@@ -120,7 +120,13 @@ class DashboardPage extends StatefulWidget {
   State<DashboardPage> createState() => _DashboardPageState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardPageState extends State<DashboardPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'customers', 'bills', 'payments', 'payment_reports', 'profiles'};
+
+  @override
+  void onLiveChange() => setState(() => _data = DashboardData.load());
+
   late Future<DashboardData> _data = DashboardData.load();
 
   Future<void> _refresh() async {
@@ -169,7 +175,13 @@ class CustomersPage extends StatefulWidget {
   State<CustomersPage> createState() => _CustomersPageState();
 }
 
-class _CustomersPageState extends State<CustomersPage> {
+class _CustomersPageState extends State<CustomersPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'customers', 'plans'};
+
+  @override
+  void onLiveChange() => _reload();
+
   int? _selectedId; // PC: customer shown beside the list
   final _search = TextEditingController();
   String _status = 'all';
@@ -373,7 +385,13 @@ class CustomerDetailPage extends StatefulWidget {
   State<CustomerDetailPage> createState() => _CustomerDetailPageState();
 }
 
-class _CustomerDetailPageState extends State<CustomerDetailPage> {
+class _CustomerDetailPageState extends State<CustomerDetailPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'customers', 'plans', 'bills', 'payments', 'tickets'};
+
+  @override
+  void onLiveChange() => _reload();
+
   late Future<List<dynamic>> _data = _load();
 
   Future<List<dynamic>> _load() => Future.wait([
@@ -1005,7 +1023,13 @@ class BillsPage extends StatefulWidget {
   State<BillsPage> createState() => _BillsPageState();
 }
 
-class _BillsPageState extends State<BillsPage> {
+class _BillsPageState extends State<BillsPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'bills', 'payments', 'customers'};
+
+  @override
+  void onLiveChange() => _reload();
+
   String _filter = 'unpaid';
   final _search = TextEditingController();
   late Future<List<Map<String, dynamic>>> _rows = _load();
@@ -1456,7 +1480,13 @@ class PlansPage extends StatefulWidget {
   State<PlansPage> createState() => _PlansPageState();
 }
 
-class _PlansPageState extends State<PlansPage> {
+class _PlansPageState extends State<PlansPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'plans', 'customers'};
+
+  @override
+  void onLiveChange() => _reload();
+
   late Future<List<Map<String, dynamic>>> _rows = _load();
 
   Future<List<Map<String, dynamic>>> _load() => db.from('plans').select('*, customers(count)').order('price');

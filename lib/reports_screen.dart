@@ -72,7 +72,13 @@ class ProfitTab extends StatefulWidget {
   State<ProfitTab> createState() => _ProfitTabState();
 }
 
-class _ProfitTabState extends State<ProfitTab> with AutomaticKeepAliveClientMixin {
+class _ProfitTabState extends State<ProfitTab> with AutomaticKeepAliveClientMixin, LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'expenses', 'payments', 'bills'};
+
+  @override
+  void onLiveChange() => _reload();
+
   @override
   bool get wantKeepAlive => true;
 
@@ -575,7 +581,13 @@ class CustomerReportTab extends StatefulWidget {
   State<CustomerReportTab> createState() => _CustomerReportTabState();
 }
 
-class _CustomerReportTabState extends State<CustomerReportTab> with AutomaticKeepAliveClientMixin {
+class _CustomerReportTabState extends State<CustomerReportTab> with AutomaticKeepAliveClientMixin, LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'customers', 'plans', 'bills', 'payments'};
+
+  @override
+  void onLiveChange() => _reload();
+
   @override
   bool get wantKeepAlive => true;
 

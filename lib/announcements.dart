@@ -74,7 +74,13 @@ class AnnouncementsPage extends StatefulWidget {
   State<AnnouncementsPage> createState() => _AnnouncementsPageState();
 }
 
-class _AnnouncementsPageState extends State<AnnouncementsPage> {
+class _AnnouncementsPageState extends State<AnnouncementsPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'announcements'};
+
+  @override
+  void onLiveChange() => _reload();
+
   late Future<List<Map<String, dynamic>>> _rows = _load();
 
   Future<List<Map<String, dynamic>>> _load() async =>

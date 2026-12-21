@@ -106,6 +106,18 @@ class RoleRouter extends StatefulWidget {
 class _RoleRouterState extends State<RoleRouter> {
   late Future<Map<String, dynamic>?> _profile = _load();
 
+  @override
+  void initState() {
+    super.initState();
+    LiveSync.start(); // live updates from other devices while signed in
+  }
+
+  @override
+  void dispose() {
+    LiveSync.stop();
+    super.dispose();
+  }
+
   Future<Map<String, dynamic>?> _load() => db.from('profiles').select().eq('id', db.auth.currentUser!.id).maybeSingle();
 
   @override

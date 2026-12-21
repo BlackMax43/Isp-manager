@@ -33,7 +33,13 @@ class TicketsPage extends StatefulWidget {
   State<TicketsPage> createState() => _TicketsPageState();
 }
 
-class _TicketsPageState extends State<TicketsPage> {
+class _TicketsPageState extends State<TicketsPage> with LiveRefresh {
+  @override
+  Set<String> get liveTables => const {'tickets', 'customers'};
+
+  @override
+  void onLiveChange() => _reload();
+
   String _filter = 'active';
   final _search = TextEditingController();
   late Future<List<Map<String, dynamic>>> _rows = _load();

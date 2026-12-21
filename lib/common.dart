@@ -7,6 +7,7 @@ import 'ui_kit.dart';
 
 export 'ui_kit.dart';
 export 'desktop.dart';
+export 'live_sync.dart';
 import 'desktop.dart';
 
 SupabaseClient get db => Supabase.instance.client;
@@ -138,6 +139,8 @@ class Loader<T> extends StatelessWidget {
       future: future,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
+          // A reload (pull-to-refresh or a live change) keeps the current data on screen.
+          if (snap.hasData) return builder(snap.data as T);
           return loading ?? const SkeletonList();
         }
         if (snap.hasError) {
