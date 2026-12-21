@@ -10,7 +10,7 @@ import 'announcements.dart';
 import 'payment_reports.dart';
 import 'reports_screen.dart';
 
-const appVersion = '2.3.0';
+const appVersion = '2.4.0';
 
 /// Settings for everyone. Admins also get business, billing, users and connection settings.
 class SettingsPage extends StatefulWidget {

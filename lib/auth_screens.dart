@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show OAuthProvider, LaunchMode;
+import 'package:supabase_flutter/supabase_flutter.dart' show OAuthProvider, LaunchMode, OtpType;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'common.dart';
+import 'email_code_screen.dart';
 
 /// Must match the redirect URL added in Supabase (Authentication → URL Configuration).
 const _oauthRedirect = 'com.ispmanager.isp_manager://login-callback/';
@@ -161,14 +162,26 @@ class _LoginScreenState extends State<LoginScreen> {
       if (_signUp) {
         final r = await db.auth.signUp(email: _email.text.trim(), password: _password.text, data: {'full_name': _name.text.trim()});
         if (r.session == null && mounted) {
-          showMsg(context, 'Check your email to confirm your account, then sign in.');
           setState(() => _signUp = false);
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => EmailCodeScreen(email: _email.text.trim())));
         }
       } else {
         await db.auth.signInWithPassword(email: _email.text.trim(), password: _password.text);
       }
     } catch (e) {
-      if (mounted) showMsg(context, errorText(e), error: true);
+      final m = errorText(e);
+      if (m.toLowerCase().contains('not confirmed') && mounted) {
+        // Signed up earlier but never entered the code: send a fresh one.
+        try {
+          await db.auth.resend(type: OtpType.signup, email: _email.text.trim());
+        } catch (_) {}
+        if (mounted) {
+          showMsg(context, 'Please confirm your email first. We sent you a new code.');
+          await Navigator.push(context, MaterialPageRoute(builder: (_) => EmailCodeScreen(email: _email.text.trim())));
+        }
+        return;
+      }
+      if (mounted) showMsg(context, m.toLowerCase().contains('invalid login') ? 'Wrong email or password' : m, error: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -228,7 +241,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 validator: (v) => _signUp ? passwordRule(v) : ((v ?? '').isEmpty ? 'Enter your password' : null),
                 onFieldSubmitted: (_) => _submit(),
               ),
-              const SizedBox(height: 26),
+              if (!_signUp)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: _busy ? null : () => forgotPassword(context, _email.text.trim()),
+                    child: const Text('Forgot password?'),
+                  ),
+                )
+              else
+                const SizedBox(height: 14),
+              const SizedBox(height: 12),
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
                 onPressed: _busy ? null : _submit,
