@@ -6,8 +6,11 @@ import 'common.dart';
 import 'config.dart';
 import 'receipt_screens.dart' show BusinessSettingsPage;
 import 'security_screens.dart';
+import 'announcements.dart';
+import 'payment_reports.dart';
+import 'reports_screen.dart';
 
-const appVersion = '2.2.0';
+const appVersion = '2.3.0';
 
 /// Settings for everyone. Admins also get business, billing, users and connection settings.
 class SettingsPage extends StatefulWidget {
@@ -256,6 +259,27 @@ class SettingsView extends StatelessWidget {
             index: 2,
             child: _Group(
               children: [
+                SettingsTile(
+                  icon: Icons.insights_rounded,
+                  color: Brand.green,
+                  title: 'Reports',
+                  subtitle: 'Profit, expenses and customer balances',
+                  onTap: () => Navigator.push(context, pageRoute((_) => const ReportsPage())),
+                ),
+                SettingsTile(
+                  icon: Icons.mark_email_read_rounded,
+                  color: Brand.teal,
+                  title: 'Payments to confirm',
+                  subtitle: 'GCash / Maya payments sent by customers',
+                  onTap: () => Navigator.push(context, pageRoute((_) => const PaymentReportsPage())),
+                ),
+                SettingsTile(
+                  icon: Icons.campaign_rounded,
+                  color: Brand.rose,
+                  title: 'Announcements',
+                  subtitle: 'Outage and maintenance notices',
+                  onTap: () => Navigator.push(context, pageRoute((_) => const AnnouncementsPage())),
+                ),
                 SettingsTile(
                   icon: Icons.manage_accounts_rounded,
                   color: Brand.primary,

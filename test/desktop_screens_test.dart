@@ -11,6 +11,8 @@ import 'package:isp_manager/common.dart';
 import 'package:isp_manager/customer_screens.dart';
 import 'package:isp_manager/dashboard_screen.dart';
 import 'package:isp_manager/settings_screens.dart';
+import 'package:isp_manager/reports_screen.dart';
+import 'package:isp_manager/payment_reports.dart';
 
 import 'screenshots_test.dart' as phone;
 
@@ -22,9 +24,30 @@ const _adminItems = <NavItem>[
   (Icons.speed_outlined, Icons.speed_rounded, 'Plans'),
 ];
 
+final _months = [
+  for (var i = 0; i < 12; i++)
+    MonthRow(
+      DateTime(2026, 12 - i),
+      [184250, 171800, 160400, 151200, 139900, 135600][i % 6],
+      [96500, 88200, 91000, 79500, 84000, 77200][i % 6],
+    ),
+];
+final _expenses = <Map<String, dynamic>>[
+  {'id': 1, 'spent_on': '2026-12-05', 'category': 'bandwidth', 'description': 'PLDT 1 Gbps line', 'amount': 45000},
+  {'id': 2, 'spent_on': '2026-12-15', 'category': 'salaries', 'description': '2 technicians, 1 cashier', 'amount': 38000},
+  {'id': 3, 'spent_on': '2026-12-10', 'category': 'equipment', 'description': '20× ONU modems', 'amount': 9000},
+  {'id': 4, 'spent_on': '2026-12-02', 'category': 'utilities', 'description': 'Davao Light', 'amount': 4500},
+];
+
 Widget _admin(int tab, Widget page) => AppShell(
   items: _adminItems,
-  pages: [for (var i = 0; i < 5; i++) i == tab ? page : const SizedBox()],
+  extraItems: const [
+    (Icons.insights_outlined, Icons.insights_rounded, 'Reports'),
+    (Icons.mark_email_read_outlined, Icons.mark_email_read_rounded, 'Payments to confirm'),
+    (Icons.campaign_outlined, Icons.campaign_rounded, 'Announcements'),
+  ],
+  settingsPage: const SizedBox(),
+  pages: [for (var i = 0; i < 8; i++) i == tab ? page : const SizedBox()],
   selected: tab,
   onTap: (_) {},
   roleLabel: 'Administrator',
@@ -109,6 +132,82 @@ final desktopScreens = <String, Widget Function()>{
       body: ResponsiveGrid(
         itemCount: phone.plans.length,
         itemBuilder: (_, i) => PlanCard(plan: phone.plans[i], index: i, popular: i == 1),
+      ),
+    ),
+  ),
+  'desk_reports': () => _admin(
+    5,
+    DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Reports'),
+          bottom: const TabBar(
+            tabAlignment: TabAlignment.start,
+            isScrollable: true,
+            tabs: [
+              Tab(icon: Icon(Icons.insights_rounded, size: 20), text: 'Profit & expenses'),
+              Tab(icon: Icon(Icons.people_alt_rounded, size: 20), text: 'Customers'),
+            ],
+          ),
+        ),
+        body: ReportsView(
+          months: _months,
+          expenses: _expenses,
+          onRefresh: () {},
+          onAddExpense: () {},
+          onEditExpense: (_) {},
+          onDeleteExpense: (_) {},
+          onExport: () {},
+        ),
+      ),
+    ),
+  ),
+  'desk_customer_report': () => _admin(
+    5,
+    Scaffold(
+      appBar: AppBar(title: const Text('Reports')),
+      body: CustomerReportView(
+        rows: [
+          for (final (i, c) in phone.customers.indexed)
+            CustomerBalance({...c, 'phone': '0917 555 01${i}2'}, [999, 0, 2998, 0, 1499, 1999][i], [1, 0, 2, 0, 1, 1][i], i == 2),
+        ],
+        total: 148,
+        search: TextEditingController(),
+        filter: 'all',
+        onSearch: () {},
+        onFilter: (_) {},
+        onRefresh: () {},
+        onOpen: (_) {},
+        onExport: () {},
+      ),
+    ),
+  ),
+  'desk_payments_confirm': () => _admin(
+    6,
+    Scaffold(
+      appBar: AppBar(title: const Text('Payments to confirm')),
+      body: ResponsiveGrid(
+        minItemWidth: 420,
+        itemCount: 3,
+        itemBuilder: (_, i) => PaymentReportCard(
+          report: {
+            'customers': {
+              'full_name': ['Maria Santos', 'Ana Lim', 'Liza Mendoza'][i],
+              'account_no': 'ACC-00100${i + 2}',
+            },
+            'bills': {'period_month': '2026-12-01'},
+            'method': ['gcash', 'maya', 'bank_transfer'][i],
+            'reference': ['1029 384 756', 'MY8823410', 'BDO-55210'][i],
+            'amount': [1999, 2999, 1499][i],
+            'paid_on': '2026-12-19',
+            'created_at': '2026-12-19T09:12:00Z',
+            'status': 'pending',
+            'note': i == 0 ? 'Sent from my sister\'s GCash' : '',
+          },
+          onApprove: () {},
+          onReject: () {},
+        ),
       ),
     ),
   ),

@@ -40,7 +40,16 @@ Color statusColor(String s) {
     case 'active':
     case 'paid':
     case 'resolved':
+    case 'approved':
       return Brand.green;
+    case 'pending':
+    case 'maintenance':
+      return Brand.amber;
+    case 'rejected':
+    case 'outage':
+      return Brand.rose;
+    case 'info':
+      return Brand.sky;
     case 'suspended':
     case 'unpaid':
     case 'in_progress':

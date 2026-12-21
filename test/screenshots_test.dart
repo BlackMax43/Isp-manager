@@ -358,6 +358,15 @@ final screens = <String, Widget Function()>{
       onOpenBills: () {},
       onOpenSupport: () {},
       onReport: () {},
+      onIvePaid: () {},
+      announcements: const [
+        {
+          'title': 'Fiber cut in Brgy. Talomo',
+          'body': 'Our team is fixing it. Service should be back by 6 PM.',
+          'kind': 'outage',
+          'created_at': '2026-12-20T09:00:00Z',
+        },
+      ],
     ),
     bottomNavigationBar: _nav(0, customer: true),
   ),

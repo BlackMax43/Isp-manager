@@ -54,9 +54,18 @@ class ContentWidth extends StatelessWidget {
 typedef NavItem = (IconData icon, IconData activeIcon, String label);
 
 /// Bottom bar on phones, sidebar on PC.
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
+  /// Main sections: bottom bar on phones, top of the sidebar on PC.
   final List<NavItem> items;
+
+  /// PC only: extra sections listed under "More" in the sidebar.
+  final List<NavItem> extraItems;
+
+  /// One page per item, then one per extra item.
   final List<Widget> pages;
+
+  /// PC only: shown beside the sidebar when Settings is picked.
+  final Widget? settingsPage;
   final int selected;
   final ValueChanged<int> onTap;
   final String roleLabel;
@@ -71,17 +80,38 @@ class AppShell extends StatelessWidget {
     required this.onTap,
     required this.roleLabel,
     required this.onOpenSettings,
+    this.extraItems = const [],
+    this.settingsPage,
     this.accountEmail,
     this.contentMaxWidth = 1240,
   });
 
+  int get settingsIndex => items.length + extraItems.length;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  // Pages are built the first time they are opened, then kept alive.
+  final _visited = <int>{};
+
   @override
   Widget build(BuildContext context) {
-    final stack = IndexedStack(index: selected, children: pages);
-    if (!isWide(context)) {
+    final w = widget;
+    final wide = isWide(context);
+    final all = [...w.pages, if (w.settingsPage != null) w.settingsPage!];
+    final count = wide ? all.length : w.items.length;
+    final index = w.selected < count ? w.selected : 0;
+    _visited.add(index);
+    final stack = IndexedStack(
+      index: index,
+      children: [for (var i = 0; i < count; i++) _visited.contains(i) ? all[i] : const SizedBox.shrink()],
+    );
+    if (!wide) {
       return Scaffold(
         body: stack,
-        bottomNavigationBar: GlassNavBar(selected: selected, onTap: onTap, items: items),
+        bottomNavigationBar: GlassNavBar(selected: index, onTap: w.onTap, items: w.items),
       );
     }
     final dark = isDark(context);
@@ -89,16 +119,18 @@ class AppShell extends StatelessWidget {
       body: Row(
         children: [
           _Sidebar(
-            items: items,
-            selected: selected,
-            onTap: onTap,
-            roleLabel: roleLabel,
-            onOpenSettings: onOpenSettings,
-            email: accountEmail ?? _currentEmail(),
+            items: w.items,
+            extraItems: w.extraItems,
+            selected: index,
+            settingsIndex: w.settingsPage == null ? -1 : w.settingsIndex,
+            onTap: w.onTap,
+            roleLabel: w.roleLabel,
+            onOpenSettings: w.settingsPage == null ? w.onOpenSettings : () => w.onTap(w.settingsIndex),
+            email: w.accountEmail ?? _currentEmail(),
           ),
           VerticalDivider(width: 1, thickness: 1, color: Surfaces.border(dark)),
           Expanded(
-            child: ContentWidth(maxWidth: contentMaxWidth, child: stack),
+            child: ContentWidth(maxWidth: w.contentMaxWidth, child: stack),
           ),
         ],
       ),
@@ -109,6 +141,8 @@ class AppShell extends StatelessWidget {
 class _Sidebar extends StatelessWidget {
   final String email;
   final List<NavItem> items;
+  final List<NavItem> extraItems;
+  final int settingsIndex;
   final int selected;
   final ValueChanged<int> onTap;
   final String roleLabel;
@@ -116,6 +150,8 @@ class _Sidebar extends StatelessWidget {
   const _Sidebar({
     required this.email,
     required this.items,
+    required this.extraItems,
+    required this.settingsIndex,
     required this.selected,
     required this.onTap,
     required this.roleLabel,
@@ -159,12 +195,23 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
             for (var i = 0; i < items.length; i++) _SideItem(item: items[i], active: i == selected, onTap: () => onTap(i)),
+            if (extraItems.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 18, 20, 8),
+                child: Text(
+                  'MORE',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, letterSpacing: 1, color: cs.outline),
+                ),
+              ),
+              for (var i = 0; i < extraItems.length; i++)
+                _SideItem(item: extraItems[i], active: items.length + i == selected, onTap: () => onTap(items.length + i)),
+            ],
             const Spacer(),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
               child: _SideItem(
                 item: (Icons.settings_outlined, Icons.settings_rounded, 'Settings'),
-                active: false,
+                active: selected == settingsIndex,
                 onTap: onOpenSettings,
                 inset: false,
               ),

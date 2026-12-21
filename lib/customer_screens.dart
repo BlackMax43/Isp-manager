@@ -5,6 +5,8 @@ import 'common.dart';
 import 'dashboard_screen.dart' show greeting;
 import 'ticket_screens.dart';
 import 'settings_screens.dart' show SettingsPage;
+import 'announcements.dart';
+import 'payment_reports.dart';
 
 /// Home for customers: their account, bills and support tickets.
 class CustomerHome extends StatefulWidget {
@@ -68,6 +70,7 @@ class _CustomerHomeState extends State<CustomerHome> {
           selected: _tab,
           onTap: (i) => setState(() => _tab = i),
           roleLabel: 'Subscriber',
+          settingsPage: const SettingsPage(isAdmin: false),
           contentMaxWidth: 880,
           onOpenSettings: () => Navigator.push(context, pageRoute((_) => const SettingsPage(isAdmin: false))),
           items: const [
@@ -93,9 +96,14 @@ class _HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<_HomeTab> {
   late Future<List<Map<String, dynamic>>> _unpaid = _load();
+  List<Map<String, dynamic>> _news = const [];
 
-  Future<List<Map<String, dynamic>>> _load() =>
-      db.from('bills').select('*, payments(amount)').eq('customer_id', widget.customer['id']).eq('status', 'unpaid').order('due_date');
+  Future<List<Map<String, dynamic>>> _load() {
+    loadActiveAnnouncements().then((a) {
+      if (mounted) setState(() => _news = a);
+    }, onError: (_) {});
+    return db.from('bills').select('*, payments(amount)').eq('customer_id', widget.customer['id']).eq('status', 'unpaid').order('due_date');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +118,10 @@ class _HomeTabState extends State<_HomeTab> {
         builder: (_, snap) => CustomerHomeView(
           customer: widget.customer,
           unpaidBills: snap.data,
+          announcements: _news,
+          onIvePaid: () async {
+            if (await reportPaymentSheet(context, customerId: widget.customer['id'] as int)) widget.onOpenTab(1);
+          },
           menu: const AccountMenu(subtitle: 'Customer', onDark: true),
           onOpenBills: () => widget.onOpenTab(1),
           onOpenSupport: () => widget.onOpenTab(2),
@@ -129,6 +141,8 @@ class CustomerHomeView extends StatelessWidget {
   final List<Map<String, dynamic>>? unpaidBills;
   final Widget? menu;
   final VoidCallback onOpenBills, onOpenSupport, onReport;
+  final VoidCallback? onIvePaid;
+  final List<Map<String, dynamic>> announcements;
   const CustomerHomeView({
     super.key,
     required this.customer,
@@ -136,6 +150,8 @@ class CustomerHomeView extends StatelessWidget {
     required this.onOpenBills,
     required this.onOpenSupport,
     required this.onReport,
+    this.onIvePaid,
+    this.announcements = const [],
     this.menu,
   });
 
@@ -281,6 +297,14 @@ class CustomerHomeView extends StatelessWidget {
                             ),
                           ],
                         ),
+                        if (onIvePaid != null) ...[
+                          const SizedBox(height: 8),
+                          FilledButton.tonalIcon(
+                            onPressed: onIvePaid,
+                            icon: const Icon(Icons.mark_email_read_outlined, size: 18),
+                            label: const Text('I\'ve paid · send GCash/Maya reference'),
+                          ),
+                        ],
                       ],
                     ),
             ),
@@ -294,6 +318,8 @@ class CustomerHomeView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                // ---------- announcements
+                if (announcements.isNotEmpty) ...[const SizedBox(height: 16), for (final a in announcements) AnnouncementBanner(a)],
                 // ---------- plan
                 const SectionHeader('My plan', padding: EdgeInsets.fromLTRB(2, 20, 2, 10)),
                 AppCard(
@@ -428,13 +454,19 @@ class _MyBillsTab extends StatefulWidget {
 
 class _MyBillsTabState extends State<_MyBillsTab> {
   late Future<List<Map<String, dynamic>>> _rows = _load();
+  List<Map<String, dynamic>> _sent = const [];
 
-  Future<List<Map<String, dynamic>>> _load() => db
-      .from('bills')
-      .select('*, payments(*)')
-      .eq('customer_id', widget.customerId)
-      .neq('status', 'void')
-      .order('period_month', ascending: false);
+  Future<List<Map<String, dynamic>>> _load() {
+    db.from('payment_reports').select().eq('customer_id', widget.customerId).order('created_at', ascending: false).limit(10).then((r) {
+      if (mounted) setState(() => _sent = r.cast<Map<String, dynamic>>());
+    }, onError: (_) {});
+    return db
+        .from('bills')
+        .select('*, payments(*)')
+        .eq('customer_id', widget.customerId)
+        .neq('status', 'void')
+        .order('period_month', ascending: false);
+  }
 
   void _reload() => setState(() => _rows = _load());
 
@@ -443,9 +475,16 @@ class _MyBillsTabState extends State<_MyBillsTab> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Bills & payments'),
-        actions: const [
-          AccountMenu(subtitle: 'Customer'),
-          SizedBox(width: 8),
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              if (await reportPaymentSheet(context, customerId: widget.customerId)) _reload();
+            },
+            icon: const Icon(Icons.mark_email_read_outlined, size: 18),
+            label: const Text('I\'ve paid'),
+          ),
+          const AccountMenu(subtitle: 'Customer'),
+          const SizedBox(width: 8),
         ],
       ),
       body: RefreshIndicator(
@@ -458,6 +497,7 @@ class _MyBillsTabState extends State<_MyBillsTab> {
               : ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   children: [
+                    if (_sent.isNotEmpty) ...[MyPaymentReports(reports: _sent), const SectionHeader('Bills')],
                     AppCard(
                       padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Column(

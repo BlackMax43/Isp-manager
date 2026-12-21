@@ -6,6 +6,9 @@ import 'dashboard_screen.dart';
 import 'receipt_screens.dart';
 import 'settings_screens.dart';
 import 'ticket_screens.dart';
+import 'announcements.dart';
+import 'payment_reports.dart';
+import 'reports_screen.dart';
 
 class AdminHome extends StatefulWidget {
   const AdminHome({super.key});
@@ -16,9 +19,22 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int _tab = 0;
-  final _keys = List.generate(5, (_) => UniqueKey());
+  final _keys = List.generate(8, (_) => UniqueKey());
 
-  void _goTo(int i) => setState(() => _tab = i);
+  void _goTo(int i) {
+    // On phones, the extra sections open as their own screens.
+    if (i >= 5 && !isWide(context)) {
+      final page = switch (i) {
+        5 => const ReportsPage(),
+        6 => const PaymentReportsPage(),
+        7 => const AnnouncementsPage(),
+        _ => const SettingsPage(isAdmin: true),
+      };
+      Navigator.push(context, pageRoute((_) => page));
+      return;
+    }
+    setState(() => _tab = i);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -28,12 +44,22 @@ class _AdminHomeState extends State<AdminHome> {
       BillsPage(key: _keys[2]),
       TicketsPage(key: _keys[3], isAdmin: true),
       PlansPage(key: _keys[4]),
+      // PC sidebar only ("More")
+      ReportsPage(key: _keys[5]),
+      PaymentReportsPage(key: _keys[6]),
+      AnnouncementsPage(key: _keys[7]),
     ];
     return AppShell(
       pages: pages,
       selected: _tab,
       onTap: _goTo,
       roleLabel: 'Administrator',
+      settingsPage: const SettingsPage(isAdmin: true),
+      extraItems: const [
+        (Icons.insights_outlined, Icons.insights_rounded, 'Reports'),
+        (Icons.mark_email_read_outlined, Icons.mark_email_read_rounded, 'Payments to confirm'),
+        (Icons.campaign_outlined, Icons.campaign_rounded, 'Announcements'),
+      ],
       onOpenSettings: () => Navigator.push(context, pageRoute((_) => const SettingsPage(isAdmin: true))),
       items: const [
         (Icons.space_dashboard_outlined, Icons.space_dashboard_rounded, 'Home'),
@@ -117,7 +143,7 @@ class _DashboardPageState extends State<DashboardPage> {
             menu: const AccountMenu(subtitle: 'Admin', onDark: true),
             onOpenTab: widget.onOpenTab,
             onAddCustomer: () async {
-              await Navigator.push(context, pageRoute((_) => const CustomerFormPage()));
+              await openCustomerForm(context);
               _refresh();
             },
             onGenerateBills: () async {
@@ -174,7 +200,7 @@ class _CustomersPageState extends State<CustomersPage> {
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text('Add customer', style: TextStyle(fontWeight: FontWeight.w600)),
         onPressed: () async {
-          await Navigator.push(context, pageRoute((_) => const CustomerFormPage()));
+          await openCustomerForm(context);
           _reload();
         },
       ),
@@ -194,7 +220,16 @@ class _CustomersPageState extends State<CustomersPage> {
                         'Select a customer',
                         sub: 'Their plan, bills and tickets will show here.',
                       )
-                    : CustomerDetailPage(key: ValueKey(_selectedId), customerId: _selectedId!, embedded: true, onChanged: _reload),
+                    : CustomerDetailPage(
+                        key: ValueKey(_selectedId),
+                        customerId: _selectedId!,
+                        embedded: true,
+                        onChanged: _reload,
+                        onDeleted: () {
+                          setState(() => _selectedId = null);
+                          _reload();
+                        },
+                      ),
               ),
             ],
           );
@@ -331,7 +366,8 @@ class CustomerDetailPage extends StatefulWidget {
   final int customerId;
   final bool embedded; // shown beside the list on PC
   final VoidCallback? onChanged;
-  const CustomerDetailPage({super.key, required this.customerId, this.embedded = false, this.onChanged});
+  final VoidCallback? onDeleted;
+  const CustomerDetailPage({super.key, required this.customerId, this.embedded = false, this.onChanged, this.onDeleted});
 
   @override
   State<CustomerDetailPage> createState() => _CustomerDetailPageState();
@@ -370,7 +406,12 @@ class _CustomerDetailPageState extends State<CustomerDetailPage> {
             onRefresh: _reload,
             showBack: !widget.embedded,
             onEdit: () async {
-              await Navigator.push(context, pageRoute((_) => CustomerFormPage(customer: c)));
+              final r = await openCustomerForm(context, customer: c);
+              if (r == 'deleted') {
+                widget.onDeleted?.call();
+                if (!widget.embedded && context.mounted) Navigator.pop(context);
+                return;
+              }
               _reload();
             },
             onCall: (c['phone'] ?? '').isEmpty ? null : () => _launch('tel', c['phone']),
@@ -608,6 +649,31 @@ class CustomerDetailView extends StatelessWidget {
   }
 }
 
+/// Opens the customer form as a floating window: a centered dialog on PC,
+/// a rounded pop-up sheet on phones. Returns 'deleted' if the customer was deleted.
+Future<String?> openCustomerForm(BuildContext context, {Map<String, dynamic>? customer}) {
+  final form = CustomerFormPage(customer: customer);
+  if (isWide(context)) {
+    return showDialog<String>(
+      context: context,
+      builder: (_) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.all(32),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560, maxHeight: 780), child: form),
+      ),
+    );
+  }
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+    builder: (_) => FractionallySizedBox(heightFactor: 0.94, child: form),
+  );
+}
+
 class CustomerFormPage extends StatefulWidget {
   final Map<String, dynamic>? customer;
   const CustomerFormPage({super.key, this.customer});
@@ -665,10 +731,8 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
     try {
       await db.from('customers').delete().eq('id', widget.customer!['id']);
       if (mounted) {
-        Navigator.of(context)
-          ..pop()
-          ..pop();
         showMsg(context, 'Customer deleted');
+        Navigator.pop(context, 'deleted');
       }
     } catch (e) {
       if (mounted) showMsg(context, errorText(e), error: true);
@@ -680,6 +744,7 @@ class _CustomerFormPageState extends State<CustomerFormPage> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
         title: Text(_editing ? 'Edit customer' : 'New customer'),
         actions: [
           if (_editing)

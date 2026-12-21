@@ -13,7 +13,9 @@ class DashboardData {
   final List<(DateTime month, num total)> monthly; // last 6 months, oldest first
   final List<(String plan, int count)> planCounts;
   final List<Map<String, dynamic>> recentPayments;
+  final int pendingPayments;
   DashboardData({
+    this.pendingPayments = 0,
     required this.adminName,
     required this.stats,
     required this.monthly,
@@ -37,6 +39,7 @@ class DashboardData {
           .order('paid_at', ascending: false)
           .limit(5),
       db.from('profiles').select('full_name').eq('id', db.auth.currentUser!.id).maybeSingle(),
+      db.from('payment_reports').select('id').eq('status', 'pending').limit(100).then<List>((v) => v, onError: (_) => []),
     ]);
     final totals = <String, num>{};
     for (final p in (r[1] as List)) {
@@ -63,6 +66,7 @@ class DashboardData {
       monthly: monthly,
       planCounts: planCounts,
       recentPayments: (r[3] as List).cast<Map<String, dynamic>>(),
+      pendingPayments: (r[5] as List).length,
     );
   }
 }
@@ -114,7 +118,8 @@ class DashboardView extends StatelessWidget {
     num n(String k) => num.tryParse('${s[k]}') ?? 0;
     final overdue = n('overdue_bills');
     final openTickets = n('open_tickets');
-    final showAlerts = overdue > 0 || openTickets > 0;
+    final pending = data.pendingPayments;
+    final showAlerts = overdue > 0 || openTickets > 0 || pending > 0;
     final title = Row(
       children: [
         Expanded(
@@ -208,6 +213,16 @@ class DashboardView extends StatelessWidget {
         padding: EdgeInsets.zero,
         child: Column(
           children: [
+            if (pending > 0) ...[
+              _AlertRow(
+                Icons.mark_email_read_outlined,
+                Brand.green,
+                '$pending ${pending == 1 ? 'payment' : 'payments'} to confirm',
+                'Customers sent GCash / Maya reference numbers',
+                () => onOpenTab(6),
+              ),
+              if (overdue > 0 || openTickets > 0) const Divider(indent: 52),
+            ],
             if (overdue > 0)
               _AlertRow(
                 Icons.warning_amber_rounded,
@@ -304,7 +319,7 @@ class DashboardView extends StatelessWidget {
               kpis,
               const SectionHeader('Quick actions'),
               quick,
-              const SectionHeader('Collections'),
+              SectionHeader('Collections', action: 'Reports', onAction: () => onOpenTab(5)),
               chart,
               plansHeader,
               plans,
@@ -345,7 +360,13 @@ class DashboardView extends StatelessWidget {
               children: [
                 Expanded(
                   flex: 3,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SectionHeader('Collections'), chart]),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SectionHeader('Collections', action: 'Reports', onAction: () => onOpenTab(5)),
+                      chart,
+                    ],
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
